@@ -1,0 +1,326 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedOfficer() {
+      return isSignedIn() && request.auth.token.email == '090627saravanaperumal@gmail.com';
+    }
+
+    function isWelfareOfficer() {
+      return isBootstrappedOfficer() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'unit', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'unit', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 80
+        && data.role in ['personnel', 'welfare_officer']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoluntaryAssessment(data) {
+      return data.keys().hasAll([
+        'userId', 'unit', 'workloadScore', 'sleepQualityScore', 'fatigueScore',
+        'workLifeBalanceScore', 'stressIndicatorScore', 'overallWellbeingIndex',
+        'wellbeingBand', 'supportPreference', 'reflectionNote', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'userId', 'unit', 'workloadScore', 'sleepQualityScore', 'fatigueScore',
+          'workLifeBalanceScore', 'stressIndicatorScore', 'overallWellbeingIndex',
+          'wellbeingBand', 'supportPreference', 'reflectionNote', 'createdAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 80
+        && data.workloadScore is number && data.workloadScore >= 1 && data.workloadScore <= 5
+        && data.sleepQualityScore is number && data.sleepQualityScore >= 1 && data.sleepQualityScore <= 5
+        && data.fatigueScore is number && data.fatigueScore >= 1 && data.fatigueScore <= 5
+        && data.workLifeBalanceScore is number && data.workLifeBalanceScore >= 1 && data.workLifeBalanceScore <= 5
+        && data.stressIndicatorScore is number && data.stressIndicatorScore >= 1 && data.stressIndicatorScore <= 5
+        && data.overallWellbeingIndex is number && data.overallWellbeingIndex >= 0 && data.overallWellbeingIndex <= 100
+        && data.wellbeingBand in [
+          'Steady & Grounded',
+          'Balanced with Mild Load',
+          'Needs Gentle Recovery',
+          'High Strain - Support Recommended'
+        ]
+        && data.supportPreference in ['self_guided', 'peer_check_in', 'counselor_consult', 'workload_review']
+        && data.reflectionNote is string && data.reflectionNote.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWellbeingJournal(data) {
+      return data.keys().hasAll(['userId', 'moodLabel', 'energyLevel', 'entryText', 'gratitudeNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'moodLabel', 'energyLevel', 'entryText', 'gratitudeNote', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.moodLabel in ['Calm', 'Hopeful', 'Tired', 'Stretched', 'Overwhelmed', 'Grateful']
+        && data.energyLevel is number && data.energyLevel >= 1 && data.energyLevel <= 5
+        && data.entryText is string && data.entryText.size() >= 1 && data.entryText.size() <= 2000
+        && data.gratitudeNote is string && data.gratitudeNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportRequest(data) {
+      return data.keys().hasAll([
+        'userId', 'requesterAlias', 'preferConfidentialAlias', 'unit',
+        'supportType', 'preferredWindow', 'notes', 'status',
+        'officerResponse', 'scheduledSlot', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'userId', 'requesterAlias', 'preferConfidentialAlias', 'unit',
+          'supportType', 'preferredWindow', 'notes', 'status',
+          'officerResponse', 'scheduledSlot', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && isValidId(data.userId)
+        && data.requesterAlias is string && data.requesterAlias.size() >= 1 && data.requesterAlias.size() <= 80
+        && data.preferConfidentialAlias is bool
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 80
+        && data.supportType in [
+          'Welfare Consultation',
+          'Peer Support Call',
+          'Sleep & Recovery Coaching',
+          'Workload Balance Review'
+        ]
+        && data.preferredWindow is string && data.preferredWindow.size() >= 1 && data.preferredWindow.size() <= 100
+        && data.notes is string && data.notes.size() <= 1000
+        && data.status in ['Requested', 'Scheduled', 'Completed']
+        && data.officerResponse is string && data.officerResponse.size() <= 1000
+        && data.scheduledSlot is string && data.scheduledSlot.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAggregateMetric(data) {
+      return data.keys().hasAll([
+        'unit', 'weekLabel', 'weekOrder', 'participantCount',
+        'avgWellbeingIndex', 'avgWorkloadScore', 'avgSleepScore',
+        'avgFatigueScore', 'avgBalanceScore', 'avgStressScore',
+        'participationRatePct', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'unit', 'weekLabel', 'weekOrder', 'participantCount',
+          'avgWellbeingIndex', 'avgWorkloadScore', 'avgSleepScore',
+          'avgFatigueScore', 'avgBalanceScore', 'avgStressScore',
+          'participationRatePct', 'updatedAt'
+        ])
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 80
+        && data.weekLabel is string && data.weekLabel.size() >= 1 && data.weekLabel.size() <= 30
+        && data.weekOrder is number && data.weekOrder >= 1 && data.weekOrder <= 200
+        && data.participantCount is number && data.participantCount >= 0 && data.participantCount <= 100000
+        && data.avgWellbeingIndex is number && data.avgWellbeingIndex >= 0 && data.avgWellbeingIndex <= 100
+        && data.avgWorkloadScore is number && data.avgWorkloadScore >= 1 && data.avgWorkloadScore <= 5
+        && data.avgSleepScore is number && data.avgSleepScore >= 1 && data.avgSleepScore <= 5
+        && data.avgFatigueScore is number && data.avgFatigueScore >= 1 && data.avgFatigueScore <= 5
+        && data.avgBalanceScore is number && data.avgBalanceScore >= 1 && data.avgBalanceScore <= 5
+        && data.avgStressScore is number && data.avgStressScore >= 1 && data.avgStressScore <= 5
+        && data.participationRatePct is number && data.participationRatePct >= 0 && data.participationRatePct <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWellnessResource(data) {
+      return data.keys().hasAll(['title', 'category', 'durationMinutes', 'summary', 'bodyContent', 'imageKey', 'createdAt'])
+        && data.keys().hasOnly(['title', 'category', 'durationMinutes', 'summary', 'bodyContent', 'imageKey', 'createdAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category in ['Breathing', 'Sleep Hygiene', 'Relaxation', 'Work-Life Balance', 'Support Guide']
+        && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 120
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400
+        && data.bodyContent is string && data.bodyContent.size() >= 1 && data.bodyContent.size() <= 4000
+        && data.imageKey is string && data.imageKey.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actionType', 'targetCollection', 'privacyNote', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actionType', 'targetCollection', 'privacyNote', 'createdAt'])
+        && data.actorUid is string && data.actorUid == request.auth.uid && isValidId(data.actorUid)
+        && data.actionType in [
+          'ASSESSMENT_SUBMITTED',
+          'SUPPORT_REQUEST_CREATED',
+          'SUPPORT_REQUEST_UPDATED',
+          'COHORT_ANALYTICS_VIEWED',
+          'WELLNESS_RESOURCE_ADDED'
+        ]
+        && data.targetCollection is string && data.targetCollection.size() >= 1 && data.targetCollection.size() <= 60
+        && data.privacyNote is string && data.privacyNote.size() >= 1 && data.privacyNote.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Connection Health Check (read-only single doc, no PII)
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    // 5. Admins Registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isWelfareOfficer());
+      allow list, create, update, delete: if false;
+    }
+
+    // 6. Users Collection (Owner-isolated; prevents self-escalation of role)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'personnel' || isWelfareOfficer());
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().role == existing().role
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'unit', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 7. Voluntary Assessments (Strictly owner-only; Welfare Officers CANNOT access individual responses)
+    match /voluntary_assessments/{assessmentId} {
+      allow get: if isValidId(assessmentId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(assessmentId)
+        && isSignedIn()
+        && isValidVoluntaryAssessment(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(assessmentId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // 8. Wellbeing Journals (Strictly owner-only; Welfare Officers CANNOT access personal journals)
+    match /wellbeing_journals/{journalId} {
+      allow get: if isValidId(journalId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(journalId)
+        && isSignedIn()
+        && isValidWellbeingJournal(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(journalId)
+        && isSignedIn()
+        && existing().userId == request.auth.uid
+        && isValidWellbeingJournal(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['moodLabel', 'energyLevel', 'entryText', 'gratitudeNote', 'updatedAt']);
+      allow delete: if isValidId(journalId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // 9. Support Requests (Creator + Welfare Officers for coordination)
+    match /support_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isWelfareOfficer());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrappedOfficer());
+      allow create: if isValidId(requestId)
+        && isSignedIn()
+        && isValidSupportRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'Requested'
+        && incoming().officerResponse == ''
+        && incoming().scheduledSlot == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isSignedIn()
+        && isValidSupportRequest(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isWelfareOfficer() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'officerResponse', 'scheduledSlot', 'updatedAt'])) ||
+          (existing().userId == request.auth.uid && existing().status == 'Requested' && incoming().status == 'Requested' && incoming().diff(existing()).affectedKeys().hasOnly(['preferredWindow', 'notes', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // 10. Aggregate Metrics (K-anonymized cohort aggregates; no PII)
+    match /aggregate_metrics/{metricId} {
+      allow get: if isValidId(metricId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.participantCount >= 0;
+      allow create: if isValidId(metricId)
+        && isWelfareOfficer()
+        && isValidAggregateMetric(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(metricId)
+        && isSignedIn()
+        && isValidAggregateMetric(incoming())
+        && incoming().unit == existing().unit
+        && incoming().weekLabel == existing().weekLabel
+        && incoming().weekOrder == existing().weekOrder
+        && incoming().updatedAt == request.time
+        && (
+          isWelfareOfficer() ||
+          (
+            incoming().participantCount == existing().participantCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'participantCount', 'avgWellbeingIndex', 'avgWorkloadScore',
+              'avgSleepScore', 'avgFatigueScore', 'avgBalanceScore',
+              'avgStressScore', 'participationRatePct', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 11. Wellness Resources (Read by signed-in users; curated by Welfare Officers)
+    match /wellness_resources/{resourceId} {
+      allow get: if isValidId(resourceId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.durationMinutes >= 1;
+      allow create: if isValidId(resourceId)
+        && isWelfareOfficer()
+        && isValidWellnessResource(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(resourceId)
+        && isWelfareOfficer()
+        && isValidWellnessResource(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(resourceId) && isWelfareOfficer();
+    }
+
+    // 12. Audit Logs (Append-only immutable governance log)
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isWelfareOfficer();
+      allow list: if isBootstrappedOfficer();
+      allow create: if isValidId(logId)
+        && isSignedIn()
+        && isValidAuditLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

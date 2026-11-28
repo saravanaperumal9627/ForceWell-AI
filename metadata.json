@@ -1,0 +1,6 @@
+{
+  "name": "FORCEWELL AI – Personnel Wellbeing & Welfare Support",
+  "description": "Compassionate digital wellbeing portal, confidential self-assessment sanctuary, and privacy-preserving welfare analytics workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

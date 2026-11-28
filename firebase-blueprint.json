@@ -1,0 +1,330 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated platform participant profile with strictly guarded role and unit assignment.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Participant display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "unit": {
+          "type": "string",
+          "description": "Organizational unit or division for anonymized cohort grouping.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["personnel", "welfare_officer"],
+          "description": "Access role; personnel cannot self-elevate to welfare_officer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "unit", "role", "createdAt", "updatedAt"]
+    },
+    "VoluntaryAssessment": {
+      "title": "VoluntaryAssessment",
+      "description": "Private, owner-only voluntary self-assessment record covering workload, sleep, fatigue, balance, and stress indicators.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "workloadScore": { "type": "number" },
+        "sleepQualityScore": { "type": "number" },
+        "fatigueScore": { "type": "number" },
+        "workLifeBalanceScore": { "type": "number" },
+        "stressIndicatorScore": { "type": "number" },
+        "overallWellbeingIndex": { "type": "number" },
+        "wellbeingBand": {
+          "type": "string",
+          "enum": [
+            "Steady & Grounded",
+            "Balanced with Mild Load",
+            "Needs Gentle Recovery",
+            "High Strain - Support Recommended"
+          ]
+        },
+        "supportPreference": {
+          "type": "string",
+          "enum": ["self_guided", "peer_check_in", "counselor_consult", "workload_review"]
+        },
+        "reflectionNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "unit",
+        "workloadScore",
+        "sleepQualityScore",
+        "fatigueScore",
+        "workLifeBalanceScore",
+        "stressIndicatorScore",
+        "overallWellbeingIndex",
+        "wellbeingBand",
+        "supportPreference",
+        "reflectionNote",
+        "createdAt"
+      ]
+    },
+    "WellbeingJournal": {
+      "title": "WellbeingJournal",
+      "description": "Strictly private personal wellbeing journal entry accessible only to the owning participant.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "moodLabel": {
+          "type": "string",
+          "enum": ["Calm", "Hopeful", "Tired", "Stretched", "Overwhelmed", "Grateful"]
+        },
+        "energyLevel": { "type": "number" },
+        "entryText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "gratitudeNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "moodLabel", "energyLevel", "entryText", "gratitudeNote", "createdAt", "updatedAt"]
+    },
+    "SupportRequest": {
+      "title": "SupportRequest",
+      "description": "Voluntary confidential consultation or peer support request submitted by personnel.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requesterAlias": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "preferConfidentialAlias": { "type": "boolean" },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "supportType": {
+          "type": "string",
+          "enum": [
+            "Welfare Consultation",
+            "Peer Support Call",
+            "Sleep & Recovery Coaching",
+            "Workload Balance Review"
+          ]
+        },
+        "preferredWindow": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Requested", "Scheduled", "Completed"]
+        },
+        "officerResponse": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "scheduledSlot": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "requesterAlias",
+        "preferConfidentialAlias",
+        "unit",
+        "supportType",
+        "preferredWindow",
+        "notes",
+        "status",
+        "officerResponse",
+        "scheduledSlot",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AggregateMetric": {
+      "title": "AggregateMetric",
+      "description": "K-anonymized unit and weekly aggregate wellbeing summary metrics for welfare planning.",
+      "type": "object",
+      "properties": {
+        "unit": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "weekLabel": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "weekOrder": { "type": "number" },
+        "participantCount": { "type": "number" },
+        "avgWellbeingIndex": { "type": "number" },
+        "avgWorkloadScore": { "type": "number" },
+        "avgSleepScore": { "type": "number" },
+        "avgFatigueScore": { "type": "number" },
+        "avgBalanceScore": { "type": "number" },
+        "avgStressScore": { "type": "number" },
+        "participationRatePct": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "unit",
+        "weekLabel",
+        "weekOrder",
+        "participantCount",
+        "avgWellbeingIndex",
+        "avgWorkloadScore",
+        "avgSleepScore",
+        "avgFatigueScore",
+        "avgBalanceScore",
+        "avgStressScore",
+        "participationRatePct",
+        "updatedAt"
+      ]
+    },
+    "WellnessResource": {
+      "title": "WellnessResource",
+      "description": "Curated wellness library guide covering breathing, sleep hygiene, relaxation, and work-life balance.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": ["Breathing", "Sleep Hygiene", "Relaxation", "Work-Life Balance", "Support Guide"]
+        },
+        "durationMinutes": { "type": "number" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "bodyContent": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "imageKey": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "durationMinutes", "summary", "bodyContent", "imageKey", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable privacy and compliance audit entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actionType": {
+          "type": "string",
+          "enum": [
+            "ASSESSMENT_SUBMITTED",
+            "SUPPORT_REQUEST_CREATED",
+            "SUPPORT_REQUEST_UPDATED",
+            "COHORT_ANALYTICS_VIEWED",
+            "WELLNESS_RESOURCE_ADDED"
+          ]
+        },
+        "targetCollection": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "privacyNote": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actionType", "targetCollection", "privacyNote", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated participant profile."
+    },
+    "/voluntary_assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/VoluntaryAssessment" },
+      "description": "Strictly private personnel self-assessments; inaccessible to welfare officers."
+    },
+    "/wellbeing_journals/{journalId}": {
+      "schema": { "$ref": "#/entities/WellbeingJournal" },
+      "description": "Strictly private personal journal entries; inaccessible to welfare officers."
+    },
+    "/support_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SupportRequest" },
+      "description": "Voluntary support requests visible to creator and welfare officers."
+    },
+    "/aggregate_metrics/{metricId}": {
+      "schema": { "$ref": "#/entities/AggregateMetric" },
+      "description": "K-anonymized unit wellbeing aggregates for welfare planning."
+    },
+    "/wellness_resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/WellnessResource" },
+      "description": "Curated wellness library resources."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only governance audit trail."
+    }
+  }
+}
